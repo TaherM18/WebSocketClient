@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>websocket-client</title>
+  </head>
+  <body class="min-vh-100">
+    <header>
+        <nav class="navbar bg-dark border-bottom border-body shadow-sm" data-bs-theme="dark">
+            <div class="container-fluid">
+                <span class="navbar-brand mb-0 h1">WebSocketClient</span>
+            </div>
+        </nav>
+    </header>
+    <main class="container py-4">
+        <div class="alert alert-primary mb-4" role="alert">
+            <h6 id="connStateDiv">
+                Ready to connect
+            </h6>
+            <div>
+                Connection ID: <span id="connIdSpan">N/A</span>
+            </div>
+        </div>
+        <section class="card mb-4">
+            <div class="card-header">
+                Chat Data
+            </div>
+            <div class="card-body">
+                <form id="socketForm">
+                    <div class="row mb-3">
+                        <label for="inpServerUrl" class="col-sm-2 col-form-label">WS Server Url</label>
+                        <div class="col-sm-4">
+                            <input type="url" class="form-control" id="inpServerUrl" disabled required/>
+                        </div>
+                        <div class="col-sm-3">
+                            <button type="button" class="btn btn-success w-100" id="btnConnectSocket">Connect</button>
+                        </div>
+                        <div class="col-sm-3">
+                            <button type="button" class="btn btn-danger w-100" id="btnCloseSocket">Close Socket</button>
+                        </div>
+                    </div>
+                    <div class="row mb-3">
+                        <label for="inpReceipient" class="col-sm-2 col-form-label">Receipient</label>
+                        <div class="col-sm-4">
+                            <input type="text" class="form-control" id="inpReceipient"/>
+                        </div>
+                    </div>
+                    <div class="row mb-3">
+                        <label for="inpMessage" class="col-sm-2 col-form-label">Message</label>
+                        <div class="col-sm-10">
+                            <input type="text" class="form-control" id="inpMessage" required/>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-sm-2">
+                            <button id="btnSendMessage" type="submit" class="btn btn-primary w-100">Send Message</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </section>
+
+        <section class="card">
+            <div class="card-header">
+                Communication Log
+            </div>
+            <div class="card-body">
+                <table class="table table-striped table-hover" id="tableComm">
+                    <thead>
+                        <tr>
+                            <th>From</th>
+                            <th>To</th>
+                            <th>Data</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
