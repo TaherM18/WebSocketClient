@@ -1,5 +1,5 @@
 export function escapeHtml(str) {
-    str.replace(
+    return str.replace(
         /[&<>"']/g,
         (tag) => ({
             "&": "&amp;",
