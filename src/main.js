@@ -71,6 +71,22 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
+    function setConnIdFromMessage(message)
+    {
+        const strArray = message.split(" ");
+        if (strArray[0] == "ConnID:") {
+            connIdSpan.textContent = strArray[1];
+        }
+    }
+
+    function getJsonPayload() {
+        return {
+            from: connIdSpan.textContent,
+            to: inpReceipient.value ? inpReceipient.value : "Server",
+            message: inpMessage.value,
+        };
+    }
+
     // -------- EVENTS HANDLERS --------
 
     btnConnectSocket.addEventListener("click", function(e) {       
@@ -98,13 +114,27 @@ document.addEventListener("DOMContentLoaded", () => {
         }
 
         socket.onmessage = function(messageEvent) {
-            tableCommBody.insertAdjacentHTML("beforeend", `
-                <tr>
-                    <td>Client</td>
-                    <td>Server</td>
-                    <td>${escapeHtml(messageEvent.data)}</td>
-                </tr>    
-            `);
+            try {
+                const { from, to, message } = JSON.parse(messageEvent.data);
+                tableCommBody.insertAdjacentHTML("beforeend", `
+                    <tr>
+                        <td>${from}</td>
+                        <td>${connIdSpan.textContent == to ? `(You) ${to}` : to}</td>
+                        <td>${escapeHtml(message)}</td>
+                    </tr>    
+                `);
+                setConnIdFromMessage(message);
+            }
+            catch (error) {
+                console.log("Error in socket.onmessage:",error);
+                tableCommBody.insertAdjacentHTML("beforeend", `
+                    <tr>
+                        <td>Server</td>
+                        <td>Client</td>
+                        <td>${escapeHtml(messageEvent.data)}</td>
+                    </tr>    
+                `);
+            }
         }
 
         socket.onerror = function(event) {
@@ -128,14 +158,14 @@ document.addEventListener("DOMContentLoaded", () => {
             toast.warning("Socket is not connected");
             return;
         }
-        const data = inpMessage.value;
-        socket.send(data);
+        const data = getJsonPayload();
+        socket.send(JSON.stringify(data));
 
         tableCommBody.insertAdjacentHTML("beforeend", `
             <tr>
-                <td>Client</td>
-                <td>Server</td>
-                <td>${escapeHtml(data)}</td>
+                <td>Client (You)</td>
+                <td>${data.to}</td>
+                <td>${escapeHtml(data.message)}</td>
             </tr>    
         `);
 
