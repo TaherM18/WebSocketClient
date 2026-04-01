@@ -1,0 +1,62 @@
+/* Custom styles for WebSocket Chat Client */
+
+/* Make message cards more chat-like */
+.card {
+    border-radius: 0.5rem;
+}
+
+/* Message bubbles */
+#messagesList .card {
+    border-radius: 1rem;
+}
+
+#messagesList .justify-content-end .card {
+    border-bottom-right-radius: 0.25rem;
+}
+
+#messagesList .justify-content-start .card {
+    border-bottom-left-radius: 0.25rem;
+}
+
+/* Smooth scrolling for messages */
+#messagesContainer {
+    scroll-behavior: smooth;
+}
+
+/* User list hover effect */
+#usersList .list-group-item:hover {
+    background-color: #f8f9fa;
+}
+
+/* Room list hover effect */
+#roomsList .list-group-item:hover:not(.active) {
+    background-color: #e9ecef;
+}
+
+/* Typing indicator animation */
+#typingIndicator .spinner-grow {
+    animation: spinner-grow 1s infinite;
+}
+
+/* Make connection badge consistent */
+#connStateDiv {
+    min-width: 100px;
+    text-align: center;
+}
+
+/* Message input focus state */
+#inpMessage:focus {
+    box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.15);
+}
+
+/* System messages */
+#messagesList .alert {
+    border-radius: 0.5rem;
+}
+
+/* Responsive adjustments */
+@media (max-width: 768px) {
+    #messagesContainer {
+        height: 300px !important;
+    }
+}

@@ -4,84 +4,171 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>websocket-client</title>
+    <title>WebSocket Chat Client</title>
   </head>
-  <body class="min-vh-100">
+  <body class="min-vh-100 bg-light">
     <header>
         <nav class="navbar bg-dark border-bottom border-body shadow-sm" data-bs-theme="dark">
             <div class="container-fluid">
-                <span class="navbar-brand mb-0 h1">WebSocketClient</span>
+                <span class="navbar-brand mb-0 h1">
+                    <i class="bi bi-chat-dots-fill me-2"></i>WebSocket Chat
+                </span>
+                <div class="d-flex align-items-center text-white">
+                    <span id="connStateDiv" class="badge bg-secondary me-2">Disconnected</span>
+                    <span class="text-muted small" id="usernameDisplay"></span>
+                </div>
             </div>
         </nav>
     </header>
-    <main class="container py-4">
-        <div class="alert alert-primary mb-4" role="alert">
-            <h6 id="connStateDiv">
-                Ready to connect
-            </h6>
-            <div>
-                Connection ID: <span id="connIdSpan">N/A</span>
+    
+    <main class="container-fluid py-3">
+        <div class="row g-3">
+            <!-- Left Sidebar - Connection & Users -->
+            <div class="col-md-3">
+                <!-- Connection Panel -->
+                <div class="card mb-3">
+                    <div class="card-header bg-primary text-white">
+                        <i class="bi bi-plug-fill me-1"></i> Connection
+                    </div>
+                    <div class="card-body">
+                        <div class="mb-3">
+                            <label for="inpServerUrl" class="form-label small">Server URL</label>
+                            <input type="url" class="form-control form-control-sm" id="inpServerUrl" disabled/>
+                        </div>
+                        <div class="d-grid gap-2">
+                            <button type="button" class="btn btn-success btn-sm" id="btnConnectSocket">
+                                <i class="bi bi-power me-1"></i>Connect
+                            </button>
+                            <button type="button" class="btn btn-danger btn-sm" id="btnCloseSocket" disabled>
+                                <i class="bi bi-x-circle me-1"></i>Disconnect
+                            </button>
+                        </div>
+                        <hr>
+                        <div class="mb-2">
+                            <label class="form-label small">Your Info</label>
+                            <div class="small text-muted">
+                                <div>ID: <code id="connIdSpan">N/A</code></div>
+                                <div>Username: <strong id="currentUsername">N/A</strong></div>
+                            </div>
+                        </div>
+                        <div class="input-group input-group-sm">
+                            <input type="text" class="form-control" id="inpUsername" placeholder="New username" maxlength="20" disabled/>
+                            <button class="btn btn-outline-primary" type="button" id="btnSetUsername" disabled>Set</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Online Users Panel -->
+                <div class="card mb-3">
+                    <div class="card-header bg-success text-white d-flex justify-content-between align-items-center">
+                        <span><i class="bi bi-people-fill me-1"></i> Online Users</span>
+                        <span class="badge bg-light text-dark" id="onlineCount">0</span>
+                    </div>
+                    <div class="card-body p-0">
+                        <ul class="list-group list-group-flush" id="usersList" style="max-height: 200px; overflow-y: auto;">
+                            <li class="list-group-item text-muted small">No users online</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Rooms Panel -->
+                <div class="card">
+                    <div class="card-header bg-info text-white">
+                        <i class="bi bi-door-open-fill me-1"></i> Chat Rooms
+                    </div>
+                    <div class="card-body p-2">
+                        <div class="input-group input-group-sm mb-2">
+                            <input type="text" class="form-control" id="inpRoomName" placeholder="Room name" disabled/>
+                            <button class="btn btn-outline-info" type="button" id="btnJoinRoom" disabled>Join</button>
+                        </div>
+                        <ul class="list-group list-group-flush" id="roomsList" style="max-height: 150px; overflow-y: auto;">
+                            <li class="list-group-item text-muted small">No rooms available</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Main Chat Area -->
+            <div class="col-md-9">
+                <div class="card h-100">
+                    <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+                        <span>
+                            <i class="bi bi-chat-square-text-fill me-1"></i>
+                            Chat - <span id="currentRoomName">general</span>
+                        </span>
+                        <div>
+                            <span class="badge bg-secondary me-2" id="roomUserCount">0 users</span>
+                            <button class="btn btn-outline-light btn-sm" id="btnLeaveRoom" disabled title="Leave Room">
+                                <i class="bi bi-box-arrow-right"></i>
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <!-- Typing Indicator -->
+                    <div class="px-3 py-1 bg-light border-bottom small" id="typingIndicator" style="display: none;">
+                        <span class="text-muted fst-italic">
+                            <span class="spinner-grow spinner-grow-sm me-1" style="width: 0.5rem; height: 0.5rem;"></span>
+                            <span id="typingUsers"></span> typing...
+                        </span>
+                    </div>
+                    
+                    <!-- Messages Area -->
+                    <div class="card-body p-0" style="height: 400px; overflow-y: auto;" id="messagesContainer">
+                        <div class="p-3" id="messagesList">
+                            <!-- Messages will be inserted here -->
+                        </div>
+                    </div>
+                    
+                    <!-- Message Input -->
+                    <div class="card-footer">
+                        <form id="messageForm">
+                            <div class="row g-2">
+                                <div class="col-md-3">
+                                    <select class="form-select form-select-sm" id="selectRecipient" disabled>
+                                        <option value="">Room: general</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-7">
+                                    <input type="text" class="form-control form-control-sm" id="inpMessage" 
+                                           placeholder="Type your message..." required disabled/>
+                                </div>
+                                <div class="col-md-2">
+                                    <button type="submit" class="btn btn-primary btn-sm w-100" id="btnSendMessage" disabled>
+                                        <i class="bi bi-send-fill me-1"></i>Send
+                                    </button>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
             </div>
         </div>
-        <section class="card mb-4">
-            <div class="card-header">
-                Chat Data
-            </div>
-            <div class="card-body">
-                <form id="socketForm">
-                    <div class="row mb-3">
-                        <label for="inpServerUrl" class="col-sm-2 col-form-label">WS Server Url</label>
-                        <div class="col-sm-4">
-                            <input type="url" class="form-control" id="inpServerUrl" disabled required/>
-                        </div>
-                        <div class="col-sm-3">
-                            <button type="button" class="btn btn-success w-100" id="btnConnectSocket">Connect</button>
-                        </div>
-                        <div class="col-sm-3">
-                            <button type="button" class="btn btn-danger w-100" id="btnCloseSocket">Close Socket</button>
-                        </div>
-                    </div>
-                    <div class="row mb-3">
-                        <label for="inpReceipient" class="col-sm-2 col-form-label">Receipient</label>
-                        <div class="col-sm-4">
-                            <input type="text" class="form-control" id="inpReceipient"/>
-                        </div>
-                    </div>
-                    <div class="row mb-3">
-                        <label for="inpMessage" class="col-sm-2 col-form-label">Message</label>
-                        <div class="col-sm-10">
-                            <input type="text" class="form-control" id="inpMessage" required/>
-                        </div>
-                    </div>
-                    <div class="row">
-                        <div class="col-sm-2">
-                            <button id="btnSendMessage" type="submit" class="btn btn-primary w-100">Send Message</button>
-                        </div>
-                    </div>
-                </form>
-            </div>
-        </section>
-
-        <section class="card">
-            <div class="card-header">
-                Communication Log
-            </div>
-            <div class="card-body">
-                <table class="table table-bordered table-striped table-hover" id="tableComm">
-                    <thead>
-                        <tr>
-                            <th>From</th>
-                            <th>To</th>
-                            <th>Data</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        
-                    </tbody>
-                </table>
-            </div>
-        </section>
     </main>
+
+    <!-- Username Modal -->
+    <div class="modal fade" id="usernameModal" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1">
+        <div class="modal-dialog modal-sm modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title">Set Username</h5>
+                </div>
+                <div class="modal-body">
+                    <form id="usernameModalForm">
+                        <div class="mb-3">
+                            <label for="inpModalUsername" class="form-label">Choose your username</label>
+                            <input type="text" class="form-control" id="inpModalUsername" maxlength="20" required
+                                   placeholder="Enter username (max 20 chars)"/>
+                            <div class="form-text">This will be visible to other users.</div>
+                        </div>
+                        <div class="d-grid">
+                            <button type="submit" class="btn btn-primary">Set Username</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>
