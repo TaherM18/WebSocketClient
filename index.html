@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>WebSocket Chat Client</title>
   </head>
-  <body class="min-vh-100 bg-light">
+  <body class="min-vh-100 bg-body">
     <header>
         <nav class="navbar bg-dark border-bottom border-body shadow-sm" data-bs-theme="dark">
             <div class="container-fluid">
@@ -79,6 +79,7 @@
                     <div class="card-body p-2">
                         <div class="input-group input-group-sm mb-2">
                             <input type="text" class="form-control" id="inpRoomName" placeholder="Room name" disabled/>
+                            <button class="btn btn-outline-primary" type="button" id="btnCreateRoom" disabled>Create</button>
                             <button class="btn btn-outline-info" type="button" id="btnJoinRoom" disabled>Join</button>
                         </div>
                         <ul class="list-group list-group-flush" id="roomsList" style="max-height: 150px; overflow-y: auto;">
@@ -93,8 +94,11 @@
                 <div class="card h-100">
                     <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
                         <span>
-                            <i class="bi bi-chat-square-text-fill me-1"></i>
-                            Chat - <span id="currentRoomName">general</span>
+                            <button class="btn btn-outline-light btn-sm me-2" id="btnBackToGeneral" style="display: none;" title="Back to General">
+                                <i class="bi bi-arrow-left"></i>
+                            </button>
+                            <i class="bi bi-chat-square-text-fill me-1" id="chatIcon"></i>
+                            <span id="currentRoomName">general</span>
                         </span>
                         <div>
                             <span class="badge bg-secondary me-2" id="roomUserCount">0 users</span>

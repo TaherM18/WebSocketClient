@@ -3,6 +3,14 @@ import { Toast } from "bootstrap";
 const toast = (function() {
     const TOAST_DURATION = 4000; // 4 seconds
     let toastContainer = null;
+    // Create an audio object with the sound file path
+    const notificationSound = new Audio('/notification-sound-effect.mp3');
+    const mistakeSound = new Audio('/mistake-sound-effect.mp3');
+    const correctSound = new Audio('/correct-sound-effect.mp3');
+    // Preload the sound to reduce delay
+    notificationSound.preload = 'auto';
+    mistakeSound.preload = 'auto';
+    correctSound.preload = 'auto';
 
     // Initialize toast container if it doesn't exist
     function initContainer() {
@@ -51,21 +59,27 @@ const toast = (function() {
     return {
         primary: function(message, title = 'Info') {
             showToast('primary', title, message);
+            notificationSound.play();
         },
         success: function(message, title = 'Success') {
             showToast('success', title, message);
+            correctSound.play();
         },
         warning: function(message, title = 'Warning') {
             showToast('warning', title, message);
+            mistakeSound.play();
         },
         secondary: function(message, title = 'Secondary') {
             showToast('secondary', title, message);
+            notificationSound.play();
         },
         info: function(message, title = 'Information') {
             showToast('info', title, message);
+            notificationSound.play();
         },
         error: function(message, title = 'Error') {
             showToast('danger', title, message);
+            mistakeSound.play();
         }
     }
 })();

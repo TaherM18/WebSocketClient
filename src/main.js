@@ -20,16 +20,20 @@ const MessageType = {
     RoomList: 10,
     RoomUsers: 11,
     RoomMessage: 12,
-    History: 13,
-    SetUsername: 14,
-    Error: 15,
-    Welcome: 16
+    RoomCreate: 13,
+    RoomExists: 14,
+    History: 15,
+    SetUsername: 16,
+    Error: 17,
+    Welcome: 18
 };
 
 const WS_SERVER_URL = "ws://localhost:5000";
 let socket = null;
 let currentUser = { ConnectionId: null, Username: null };
 let currentRoom = "general";
+let currentRoomIsDm = false;
+let currentChatPartner = null; // Username of the user we're chatting with in DM
 let onlineUsers = [];
 let typingUsers = new Map();
 let typingTimeout = null;
@@ -56,6 +60,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const btnSetUsername = document.querySelector("#btnSetUsername");
     const inpRoomName = document.querySelector("#inpRoomName");
     const btnJoinRoom = document.querySelector("#btnJoinRoom");
+    const btnCreateRoom = document.querySelector("#btnCreateRoom");
     const btnLeaveRoom = document.querySelector("#btnLeaveRoom");
     const roomsList = document.querySelector("#roomsList");
     const currentRoomName = document.querySelector("#currentRoomName");
@@ -63,6 +68,8 @@ document.addEventListener("DOMContentLoaded", () => {
     const typingIndicator = document.querySelector("#typingIndicator");
     const typingUsersSpan = document.querySelector("#typingUsers");
     const messageForm = document.querySelector("#messageForm");
+    const btnBackToGeneral = document.querySelector("#btnBackToGeneral");
+    const chatIcon = document.querySelector("#chatIcon");
 
     // Modal elements
     const usernameModal = new bootstrap.Modal(document.getElementById('usernameModal'));
@@ -76,7 +83,7 @@ document.addEventListener("DOMContentLoaded", () => {
     function setConnectedState(connected) {
         const connectedElements = [
             inpMessage, selectRecipient, btnSendMessage, btnCloseSocket,
-            inpUsername, btnSetUsername, inpRoomName, btnJoinRoom, btnLeaveRoom
+            inpUsername, btnSetUsername, inpRoomName, btnJoinRoom, btnCreateRoom, btnLeaveRoom
         ];
         
         connectedElements.forEach(el => el.disabled = !connected);
@@ -111,45 +118,71 @@ document.addEventListener("DOMContentLoaded", () => {
             return;
         }
 
-        usersList.innerHTML = onlineUsers.map(user => `
-            <li class="list-group-item d-flex justify-content-between align-items-center py-1 ${user.ConnectionId === currentUser.ConnectionId ? 'bg-light' : ''}">
+        usersList.innerHTML = onlineUsers.map(user => {
+            const isCurrentUser = user.ConnectionId === currentUser.ConnectionId;
+            const isActiveChatPartner = currentChatPartner === user.Username;
+            
+            let listItemClass = 'list-group-item d-flex justify-content-between align-items-center py-1';
+            if (isCurrentUser) {
+                listItemClass += ' bg-body-tertiary';
+            } else if (isActiveChatPartner) {
+                listItemClass += ' bg-primary bg-opacity-10 border-primary';
+            }
+            
+            return `
+            <li class="${listItemClass}">
                 <span class="small">
-                    ${user.ConnectionId === currentUser.ConnectionId ? '<i class="bi bi-person-fill text-primary me-1"></i>' : '<i class="bi bi-person me-1"></i>'}
+                    ${isCurrentUser ? '<i class="bi bi-person-fill text-primary me-1"></i>' : 
+                      isActiveChatPartner ? '<i class="bi bi-chat-dots-fill text-primary me-1"></i>' : 
+                      '<i class="bi bi-person me-1"></i>'}
                     ${escapeHtml(user.Username)}
+                    ${isActiveChatPartner ? '<span class="badge bg-primary ms-1">Chatting</span>' : ''}
                 </span>
-                ${user.ConnectionId !== currentUser.ConnectionId ? 
-                    `<button class="btn btn-outline-primary btn-sm py-0 px-1" onclick="window.selectDM('${user.ConnectionId}', '${escapeHtml(user.Username)}')" title="Send DM">
+                ${isCurrentUser ? 
+                    '<span class="badge bg-primary">You</span>' :
+                    `<button class="btn ${isActiveChatPartner ? 'btn-primary' : 'btn-outline-primary'} btn-sm py-0 px-1" 
+                             onclick="window.selectDM('${user.ConnectionId}', '${escapeHtml(user.Username)}')" 
+                             title="${isActiveChatPartner ? 'Currently chatting' : 'Start private chat'}">
                         <i class="bi bi-chat-dots"></i>
-                    </button>` : 
-                    '<span class="badge bg-primary">You</span>'
+                    </button>`
                 }
-            </li>
-        `).join('');
+            </li>`;
+        }).join('');
     }
 
     function updateRecipientSelect() {
-        let options = `<option value="">Room: ${escapeHtml(currentRoom)}</option>`;
-        onlineUsers.filter(u => u.ConnectionId !== currentUser.ConnectionId).forEach(user => {
-            options += `<option value="${user.ConnectionId}">DM: ${escapeHtml(user.Username)}</option>`;
-        });
-        selectRecipient.innerHTML = options;
+        // In DM chat mode, hide the recipient select since we're always sending to that room
+        if (currentRoomIsDm) {
+            selectRecipient.innerHTML = `<option value="">DM: ${escapeHtml(currentChatPartner || 'Unknown')}</option>`;
+            selectRecipient.disabled = true;
+        } else {
+            selectRecipient.disabled = false;
+            let options = `<option value="">Room: ${escapeHtml(currentRoom)}</option>`;
+            onlineUsers.filter(u => u.ConnectionId !== currentUser.ConnectionId).forEach(user => {
+                options += `<option value="${user.ConnectionId}">DM: ${escapeHtml(user.Username)}</option>`;
+            });
+            selectRecipient.innerHTML = options;
+        }
     }
 
     function updateRoomsList(rooms) {
         if (!rooms || rooms.length === 0) {
-            roomsList.innerHTML = '<li class="list-group-item text-muted small">No rooms available</li>';
+            roomsList.innerHTML = '<li class="list-group-item text-muted small">No rooms yet. Create one!</li>';
             return;
         }
 
-        roomsList.innerHTML = rooms.map(room => `
-            <li class="list-group-item d-flex justify-content-between align-items-center py-1 ${room.Name === currentRoom ? 'active' : ''}" 
-                style="cursor: pointer;" onclick="window.switchRoom('${escapeHtml(room.Name)}')">
+        roomsList.innerHTML = rooms.map(room => {
+            const roomName = room.Name || room.name;
+            const userCount = room.UserCount || room.userCount || 0;
+            return `
+            <li class="list-group-item d-flex justify-content-between align-items-center py-1 ${roomName === currentRoom ? 'active' : ''}" 
+                style="cursor: pointer;" onclick="window.switchRoom('${escapeHtml(roomName)}')">
                 <span class="small">
-                    <i class="bi bi-hash me-1"></i>${escapeHtml(room.Name)}
+                    <i class="bi bi-hash me-1"></i>${escapeHtml(roomName)}
                 </span>
-                <span class="badge ${room.Name === currentRoom ? 'bg-light text-dark' : 'bg-secondary'}">${room.UserCount}</span>
-            </li>
-        `).join('');
+                <span class="badge ${roomName === currentRoom ? 'bg-light text-dark' : 'bg-secondary'}">${userCount}</span>
+            </li>`;
+        }).join('');
     }
 
     function updateTypingIndicator() {
@@ -197,8 +230,8 @@ document.addEventListener("DOMContentLoaded", () => {
         }
 
         const alignClass = isSelf ? 'justify-content-end' : 'justify-content-start';
-        const bgClass = isSelf ? 'bg-primary text-white' : 'bg-white border';
-        const nameClass = isSelf ? 'text-white-50' : 'text-muted';
+        const bgClass = isSelf ? 'bg-primary-subtle text-primary-emphasis' : 'bg-secondary-subtle text-secondary-emphasis border';
+        const nameClass = isSelf ? 'text-primary' : 'text-muted';
 
         messagesList.insertAdjacentHTML('beforeend', `
             <div class="d-flex ${alignClass} mb-2" data-message-id="${messageId}">
@@ -206,7 +239,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     <div class="card-body py-2 px-3">
                         <div class="d-flex justify-content-between align-items-center mb-1">
                             <small class="${nameClass} fw-bold">${escapeHtml(fromName)}</small>
-                            <small class="${nameClass} ms-2">${time}</small>
+                            <small class="text-muted ms-2">${time}</small>
                         </div>
                         <div class="mb-0">${escapeHtml(content)}</div>
                         ${isSelf ? `<div class="text-end"><small class="message-status" data-msg-id="${messageId}"><i class="bi bi-check"></i></small></div>` : ''}
@@ -259,6 +292,12 @@ document.addEventListener("DOMContentLoaded", () => {
                 break;
             case MessageType.Read:
                 handleRead(data);
+                break;
+            case MessageType.RoomCreate:
+                handleRoomCreate(data);
+                break;
+            case MessageType.RoomExists:
+                handleRoomExists(data);
                 break;
             case MessageType.RoomJoin:
                 handleRoomJoin(data);
@@ -315,13 +354,23 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function handleTextMessage(data) {
         const from = data.From || data.from;
+        const roomName = data.RoomName || data.roomName;
         const isSelf = from === currentUser.ConnectionId;
+        
+        // Only show messages from the current room
+        if (roomName !== currentRoom) {
+            // Message is from a different room - could show notification
+            const fromUsername = data.FromUsername || data.fromUsername || 'Someone';
+            if (!isSelf) {
+                toast.info(`New message from ${fromUsername} in another chat`);
+            }
+            return;
+        }
         
         if (!isSelf) {
             addChatMessage(data, false);
-            // Send read receipt for direct messages
-            const to = data.To || data.to;
-            if (to === currentUser.ConnectionId) {
+            // Send read receipt for messages in DM rooms
+            if (currentRoomIsDm) {
                 sendMessage({
                     Type: MessageType.Read,
                     OriginalMessageId: data.MessageId || data.messageId,
@@ -365,25 +414,63 @@ document.addEventListener("DOMContentLoaded", () => {
     function handleRoomJoin(data) {
         const roomName = data.RoomName || data.roomName;
         const users = data.Users || data.users || [];
-        currentRoom = roomName;
-        currentRoomName.textContent = roomName;
-        roomUserCount.textContent = `${users.length} users`;
-        updateRecipientSelect();
-        addSystemMessage(`Joined room: ${roomName}`, 'success');
+        const isDm = data.IsDm || data.isDm || false;
+        const otherUsername = data.OtherUsername || data.otherUsername;
         
-        // Request room list to update sidebar
-        sendMessage({ Type: MessageType.RoomList });
+        currentRoom = roomName;
+        currentRoomIsDm = isDm;
+        
+        if (isDm && otherUsername) {
+            currentChatPartner = otherUsername;
+            currentRoomName.textContent = otherUsername;
+            roomUserCount.textContent = 'Private chat';
+            btnBackToGeneral.style.display = 'inline-block';
+            chatIcon.className = 'bi bi-person-fill me-1';
+            btnLeaveRoom.style.display = 'none';
+            addSystemMessage(`Started private chat with ${otherUsername}`, 'success');
+        } else {
+            currentChatPartner = null;
+            currentRoomName.textContent = roomName;
+            roomUserCount.textContent = `${users.length} users`;
+            btnBackToGeneral.style.display = roomName === 'general' ? 'none' : 'inline-block';
+            chatIcon.className = 'bi bi-chat-square-text-fill me-1';
+            btnLeaveRoom.style.display = 'inline-block';
+            if (roomName !== 'general') {
+                addSystemMessage(`Joined room: ${roomName}`, 'success');
+            }
+        }
+        
+        updateRecipientSelect();
+        updateUsersList(); // Update to show who we're chatting with
     }
 
     function handleRoomLeave(data) {
         const roomName = data.RoomName || data.roomName;
         addSystemMessage(`Left room: ${roomName}`);
         currentRoom = "general";
+        currentRoomIsDm = false;
+        currentChatPartner = null;
         currentRoomName.textContent = "general";
+        btnBackToGeneral.style.display = 'none';
+        chatIcon.className = 'bi bi-chat-square-text-fill me-1';
+        btnLeaveRoom.style.display = 'inline-block';
         updateRecipientSelect();
+        updateUsersList();
+    }
+
+    function handleRoomCreate(data) {
+        const roomName = data.RoomName || data.roomName;
+        const success = data.Success || data.success;
         
-        // Request room list to update sidebar
-        sendMessage({ Type: MessageType.RoomList });
+        if (success) {
+            toast.success(`Room "${roomName}" created successfully!`);
+            // Room list will be updated automatically by server
+        }
+    }
+
+    function handleRoomExists(data) {
+        // This is handled in the promise-based check, not used directly
+        console.log("Room exists check:", data);
     }
 
     function handleRoomList(data) {
@@ -396,7 +483,13 @@ document.addEventListener("DOMContentLoaded", () => {
         const roomName = data.RoomName || data.roomName;
         
         if (messages.length > 0) {
-            addSystemMessage(`Loading ${messages.length} message(s) from ${roomName} history...`);
+            // Check if it's a DM room (contains two GUIDs separated by _)
+            const isDmRoom = /^[0-9a-f-]+_[0-9a-f-]+$/i.test(roomName);
+            if (isDmRoom) {
+                addSystemMessage(`Loading ${messages.length} previous message(s)...`);
+            } else {
+                addSystemMessage(`Loading ${messages.length} message(s) from ${roomName} history...`);
+            }
             messages.forEach(msg => {
                 const from = msg.From || msg.from;
                 const isSelf = from === currentUser.ConnectionId;
@@ -427,9 +520,17 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // -------- GLOBAL FUNCTIONS FOR ONCLICK --------
     window.selectDM = function(connectionId, username) {
-        selectRecipient.value = connectionId;
+        // Clear messages for new chat
+        messagesList.innerHTML = '';
+        
+        // Join/create private room with this user
+        sendMessage({
+            Type: MessageType.RoomJoin,
+            TargetUserId: connectionId
+        });
+        
         inpMessage.focus();
-        toast.info(`Sending direct message to ${username}`);
+        // toast.info(`Opening private chat with ${username}`);
     };
 
     window.switchRoom = function(roomName) {
@@ -441,6 +542,17 @@ document.addEventListener("DOMContentLoaded", () => {
             sendMessage({
                 Type: MessageType.RoomJoin,
                 RoomName: roomName
+            });
+        }
+    };
+
+    // Switch back to general room
+    window.switchToGeneral = function() {
+        if (currentRoom !== "general") {
+            messagesList.innerHTML = '';
+            sendMessage({
+                Type: MessageType.RoomJoin,
+                RoomName: "general"
             });
         }
     };
@@ -488,6 +600,11 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     });
 
+    // Back to general room button
+    btnBackToGeneral.addEventListener("click", function() {
+        window.switchToGeneral();
+    });
+
     // Set username
     btnSetUsername.addEventListener("click", function() {
         const username = inpUsername.value.trim();
@@ -506,17 +623,44 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     });
 
+    // Create room
+    btnCreateRoom.addEventListener("click", function() {
+        const roomName = inpRoomName.value.trim();
+        if (!roomName) {
+            toast.warning("Please enter a room name");
+            return;
+        }
+        if (roomName.includes('_')) {
+            toast.warning("Room name cannot contain underscores");
+            return;
+        }
+        if (roomName.length > 50) {
+            toast.warning("Room name must be 50 characters or less");
+            return;
+        }
+        
+        // Send create room request
+        sendMessage({
+            Type: MessageType.RoomCreate,
+            RoomName: roomName
+        });
+        inpRoomName.value = '';
+    });
+
     // Join room
     btnJoinRoom.addEventListener("click", function() {
         const roomName = inpRoomName.value.trim();
-        if (roomName) {
-            messagesList.innerHTML = '';
-            sendMessage({
-                Type: MessageType.RoomJoin,
-                RoomName: roomName
-            });
-            inpRoomName.value = '';
+        if (!roomName) {
+            toast.warning("Please enter a room name to join");
+            return;
         }
+        
+        messagesList.innerHTML = '';
+        sendMessage({
+            Type: MessageType.RoomJoin,
+            RoomName: roomName
+        });
+        inpRoomName.value = '';
     });
 
     inpRoomName.addEventListener("keypress", function(e) {
